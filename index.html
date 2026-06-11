@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>5 Saniye Karar Oyunu</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0a0a0f;
+    --card: #13131a;
+    --accent: #ff3c5f;
+    --accent2: #4f46e5;
+    --text: #f0f0ff;
+    --muted: #6b6b8a;
+    --border: #22223a;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #app { width: 100%; max-width: 430px; padding: 20px; }
+
+  /* ---- SCREENS ---- */
+  .screen { display: none; flex-direction: column; align-items: center; gap: 24px; }
+  .screen.active { display: flex; }
+
+  /* ---- INTRO ---- */
+  .logo {
+    font-size: 64px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
+
+  h1 { font-size: 28px; font-weight: 800; text-align: center; line-height: 1.2; }
+  h1 span { color: var(--accent); }
+
+  .subtitle { color: var(--muted); text-align: center; font-size: 15px; line-height: 1.6; }
+
+  .btn {
+    width: 100%;
+    padding: 18px;
+    border: none;
+    border-radius: 16px;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.1s;
+    background: var(--accent);
+    color: white;
+  }
+  .btn:active { transform: scale(0.97); opacity: 0.9; }
+  .btn.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+
+  /* ---- GAME ---- */
+  .progress-bar {
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 99px;
+    transition: width 0.3s;
+  }
+
+  .q-counter { color: var(--muted); font-size: 13px; }
+
+  /* Timer ring */
+  .timer-wrap {
+    position: relative;
+    width: 100px;
+    height: 100px;
+  }
+  .timer-svg { transform: rotate(-90deg); }
+  .timer-ring-bg { fill: none; stroke: var(--border); stroke-width: 8; }
+  .timer-ring {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 251.2;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.1s linear, stroke 0.3s;
+  }
+  .timer-num {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    font-weight: 800;
+  }
+
+  .question-card {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    text-align: center;
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.5;
+    min-height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .choices {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .choice-btn {
+    width: 100%;
+    padding: 20px 16px;
+    border-radius: 16px;
+    border: 2px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+    line-height: 1.3;
+    position: relative;
+    overflow: hidden;
+  }
+  .choice-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .choice-btn:nth-child(1)::before { background: linear-gradient(135deg, rgba(255,60,95,0.15), transparent); }
+  .choice-btn:nth-child(2)::before { background: linear-gradient(135deg, rgba(79,70,229,0.15), transparent); }
+  .choice-btn:active::before { opacity: 1; }
+  .choice-btn:active { transform: scale(0.98); border-color: var(--accent); }
+
+  .choice-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .choice-btn:nth-child(1) .choice-label { color: var(--accent); }
+  .choice-btn:nth-child(2) .choice-label { color: #818cf8; }
+
+  .choice-btn.selected-a { border-color: var(--accent); background: rgba(255,60,95,0.1); }
+  .choice-btn.selected-b { border-color: #818cf8; background: rgba(79,70,229,0.1); }
+  .choice-btn.timeout { opacity: 0.5; }
+
+  /* timeout flash */
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-8px)} 40%,80%{transform:translateX(8px)} }
+  .shake { animation: shake 0.4s ease; }
+
+  /* ---- RESULTS ---- */
+  .result-emoji { font-size: 72px; }
+  .result-type {
+    font-size: 22px;
+    font-weight: 800;
+    text-align: center;
+    background: linear-gradient(135deg, var(--accent), #818cf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .result-desc {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--muted);
+    text-align: center;
+  }
+  .result-desc strong { color: var(--text); }
+
+  .stats-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-val { font-size: 28px; font-weight: 800; color: var(--accent); }
+  .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .answers-log {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .answer-row {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .answer-row .icon { font-size: 18px; flex-shrink: 0; }
+  .answer-row .picked { font-weight: 600; color: var(--text); }
+  .answer-row .context { color: var(--muted); margin-top: 2px; }
+  .answer-row .time-badge {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- INTRO -->
+  <div class="screen active" id="screen-intro">
+    <div class="logo">⚡</div>
+    <h1>5 Saniye<br><span>Karar Oyunu</span></h1>
+    <p class="subtitle">Her soruda 5 saniye var.<br>İçgüdüne güven. Düşünme.</p>
+    <button class="btn" onclick="startGame()">Oyna →</button>
+    <button class="btn secondary" onclick="showRules()">Nasıl Oynanır?</button>
+  </div>
+
+  <!-- RULES -->
+  <div class="screen" id="screen-rules">
+    <div class="logo">📖</div>
+    <h1>Nasıl Oynanır?</h1>
+    <div class="result-desc" style="text-align:left">
+      <p>🔴 Her turda sana iki seçenek sunulur.</p><br>
+      <p>⏱️ <strong>5 saniye</strong> içinde birini seçmelisin.</p><br>
+      <p>🚫 Süre dolarsa o soru geçer ve "<strong>Kaçak</strong>" sayılır.</p><br>
+      <p>🧠 Sonunda seçimlerine göre <strong>kişilik analizi</strong> yapılır.</p><br>
+      <p>💡 İpucu: Mantıkla değil, <strong>içgüdüyle</strong> seç!</p>
+    </div>
+    <button class="btn" onclick="startGame()">Hazırım!</button>
+    <button class="btn secondary" onclick="show('screen-intro')">Geri</button>
+  </div>
+
+  <!-- GAME -->
+  <div class="screen" id="screen-game">
+    <div style="width:100%;display:flex;justify-content:space-between;align-items:center">
+      <span class="q-counter" id="q-counter">1 / 12</span>
+      <span class="q-counter" id="skip-counter">Kaçak: 0</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+
+    <div class="timer-wrap">
+      <svg class="timer-svg" width="100" height="100" viewBox="0 0 100 100">
+        <circle class="timer-ring-bg" cx="50" cy="50" r="40"/>
+        <circle class="timer-ring" id="timer-ring" cx="50" cy="50" r="40"/>
+      </svg>
+      <div class="timer-num" id="timer-num">5</div>
+    </div>
+
+    <div class="question-card" id="question-text">Yükleniyor...</div>
+
+    <div class="choices">
+      <button class="choice-btn" id="btn-a" onclick="choose(0)">
+        <div class="choice-label">A Seçeneği</div>
+        <div id="choice-a-text">...</div>
+      </button>
+      <button class="choice-btn" id="btn-b" onclick="choose(1)">
+        <div class="choice-label">B Seçeneği</div>
+        <div id="choice-b-text">...</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="screen" id="screen-result">
+    <div class="result-emoji" id="res-emoji">🎭</div>
+    <div class="result-type" id="res-type">Tip Analizi</div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="stat-answered">0</div>
+        <div class="stat-lbl">Cevaplanan</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-skip" style="color:#818cf8">0</div>
+        <div class="stat-lbl">Kaçak</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-avgtime" style="color:#34d399">0s</div>
+        <div class="stat-lbl">Ort. Süre</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-fastest" style="color:#fbbf24">0s</div>
+        <div class="stat-lbl">En Hızlı</div>
+      </div>
+    </div>
+    <div class="result-desc" id="res-desc"></div>
+    <div class="answers-log" id="answers-log"></div>
+    <button class="btn" onclick="startGame()">Tekrar Oyna</button>
+    <button class="btn secondary" onclick="show('screen-intro')">Ana Menü</button>
+  </div>
+
+</div>
+
+<script>
+const QUESTIONS = [
+  {
+    q: "Hayatın sonuna kadar hangisiyle yaşarsın?",
+    a: "🩴 Terlikle",
+    b: "🧦 Islak çorapla",
+    tag_a: "konfor", tag_b: "dayanıklı"
+  },
+  {
+    q: "Bir daha asla yapamayacaksın — hangisini seçersin?",
+    a: "📱 Sosyal medyayı",
+    b: "☕ Kahve içmeyi",
+    tag_a: "sosyal", tag_b: "bağımsız"
+  },
+  {
+    q: "Ömür boyu sahip ol:",
+    a: "🦸 Uçma gücü",
+    b: "🧠 Telepatik güç",
+    tag_a: "özgür", tag_b: "analitik"
+  },
+  {
+    q: "Birini seç — diğeri yok olur:",
+    a: "🎵 Müzik",
+    b: "🎬 Film",
+    tag_a: "duygusal", tag_b: "görsel"
+  },
+  {
+    q: "Sonuna kadar böyle yemek yemek zorunda kalırsın:",
+    a: "🍕 Sadece pizza",
+    b: "🍣 Sadece sushi",
+    tag_a: "klasik", tag_b: "cesur"
+  },
+  {
+    q: "Hangisi daha korkunç?",
+    a: "🕷️ Dev örümcek odana giriyor",
+    b: "👀 Biri seni 1 yıl boyunca gizlice izliyor",
+    tag_a: "anlık", tag_b: "mahremiyet"
+  },
+  {
+    q: "Seç — diğeri hayatına girmez:",
+    a: "💞 Derin aşk ama para yok",
+    b: "💰 Çok para ama aşk yok",
+    tag_a: "romantik", tag_b: "pragmatik"
+  },
+  {
+    q: "Sürekli olması gereken:",
+    a: "❄️ Üşümek",
+    b: "🥵 Terlemek",
+    tag_a: "soğuk", tag_b: "sıcak"
+  },
+  {
+    q: "Hangi gücü istersin?",
+    a: "⏪ Zamanı geri sarma",
+    b: "⏸️ Zamanı durdurma",
+    tag_a: "pişmanlık", tag_b: "kontrol"
+  },
+  {
+    q: "Hayatın boyunca birlikte yürü:",
+    a: "🐶 Köpek",
+    b: "🐱 Kedi",
+    tag_a: "sadık", tag_b: "bağımsız"
+  },
+  {
+    q: "Dünyada sadece biri kalsaydı:",
+    a: "🏖️ Yaz",
+    b: "❄️ Kış",
+    tag_a: "enerjik", tag_b: "sakin"
+  },
+  {
+    q: "Sonsuza kadar devam et:",
+    a: "😴 Hiç uyumadan yaşamak (ama enerjin tam)",
+    b: "🌙 Günün 16 saatini uyuyarak geçirmek",
+    tag_a: "aktif", tag_b: "dinlenik"
+  }
+];
+
+const PERSONALITIES = [
+  {
+    min: 0, max: 3,
+    emoji: "🌊",
+    type: "Akış Ruhlu",
+    desc: "<strong>Hayatı akışına bırakıyorsun.</strong> Hızlı kararlar seni strese sokuyor değil — sadece bütün seçenekleri görmek istiyorsun. Kaçan sorular, 'değerlendiriyorum' dediğin anlardır."
+  },
+  {
+    min: 4, max: 6,
+    emoji: "⚖️",
+    type: "Dengeci",
+    desc: "<strong>Her iki tarafı da görüyorsun.</strong> Ne tam bağımsız, ne tam sosyal. Bir dengecinin içgüdüsü kısa süre düşündükten sonra patlar — ve çoğunlukla doğrudur."
+  },
+  {
+    min: 7, max: 9,
+    emoji: "⚡",
+    type: "Anlık Karar Makinesi",
+    desc: "<strong>İçgüdün senin süper gücün.</strong> Hızlı kararlar veriyorsun ve çoğunlukla haklısın. Spontane, canlı ve direkt. Hayat senin için duraksama değil, aksiyon."
+  },
+  {
+    min: 10, max: 12,
+    emoji: "🔥",
+    type: "Sezgi Tanrısı",
+    desc: "<strong>Beyin değil, bağ.</strong> Düşünmeden seçiyorsun çünkü için zaten biliyor. Risk almaktan korkmayan, her ortamda adapte olan ve belirsizliği fırsata çeviren birisin."
+  }
+];
+
+// State
+let questions = [];
+let current = 0;
+let answers = [];
+let skips = 0;
+let timer = null;
+let timerVal = 5;
+let startTime = 0;
+const CIRCUMFERENCE = 251.2;
+
+function shuffle(arr) {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showRules() { show('screen-rules'); }
+
+function startGame() {
+  questions = shuffle(QUESTIONS);
+  current = 0;
+  answers = [];
+  skips = 0;
+  show('screen-game');
+  loadQuestion();
+}
+
+function loadQuestion() {
+  if (current >= questions.length) { showResult(); return; }
+
+  const q = questions[current];
+  const pct = (current / questions.length) * 100;
+
+  document.getElementById('q-counter').textContent = `${current + 1} / ${questions.length}`;
+  document.getElementById('skip-counter').textContent = `Kaçak: ${skips}`;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('question-text').textContent = q.q;
+  document.getElementById('choice-a-text').textContent = q.a;
+  document.getElementById('choice-b-text').textContent = q.b;
+
+  const btnA = document.getElementById('btn-a');
+  const btnB = document.getElementById('btn-b');
+  btnA.className = 'choice-btn';
+  btnB.className = 'choice-btn';
+  btnA.disabled = false;
+  btnB.disabled = false;
+
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(timer);
+  timerVal = 5;
+  startTime = Date.now();
+  updateTimerUI(5);
+
+  timer = setInterval(() => {
+    const elapsed = (Date.now() - startTime) / 1000;
+    const remaining = Math.max(0, 5 - elapsed);
+    timerVal = remaining;
+    updateTimerUI(remaining);
+    if (remaining <= 0) {
+      clearInterval(timer);
+      onTimeout();
+    }
+  }, 50);
+}
+
+function updateTimerUI(val) {
+  const ring = document.getElementById('timer-ring');
+  const num = document.getElementById('timer-num');
+  const pct = val / 5;
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+  ring.style.stroke = val > 2.5 ? '#4f46e5' : val > 1 ? '#f59e0b' : '#ff3c5f';
+  num.textContent = Math.ceil(val);
+  num.style.color = val <= 1 ? '#ff3c5f' : '#f0f0ff';
+}
+
+function onTimeout() {
+  skips++;
+  document.getElementById('btn-a').classList.add('timeout');
+  document.getElementById('btn-b').classList.add('timeout');
+  document.getElementById('btn-a').disabled = true;
+  document.getElementById('btn-b').disabled = true;
+  document.getElementById('screen-game').classList.add('shake');
+
+  answers.push({ q: questions[current], choice: null, time: null });
+
+  setTimeout(() => {
+    document.getElementById('screen-game').classList.remove('shake');
+    current++;
+    loadQuestion();
+  }, 600);
+}
+
+function choose(idx) {
+  clearInterval(timer);
+  const elapsed = parseFloat(((Date.now() - startTime) / 1000).toFixed(1));
+  const q = questions[current];
+
+  const btnA = document.getElementById('btn-a');
+  const btnB = document.getElementById('btn-b');
+  btnA.disabled = true;
+  btnB.disabled = true;
+
+  if (idx === 0) btnA.classList.add('selected-a');
+  else btnB.classList.add('selected-b');
+
+  answers.push({ q, choice: idx, time: elapsed });
+
+  setTimeout(() => {
+    current++;
+    loadQuestion();
+  }, 400);
+}
+
+function showResult() {
+  const answered = answers.filter(a => a.choice !== null);
+  const times = answered.map(a => a.time);
+  const avgTime = times.length ? (times.reduce((s, t) => s + t, 0) / times.length).toFixed(1) : 0;
+  const fastest = times.length ? Math.min(...times).toFixed(1) : 0;
+
+  document.getElementById('stat-answered').textContent = answered.length;
+  document.getElementById('stat-skip').textContent = skips;
+  document.getElementById('stat-avgtime').textContent = avgTime + 's';
+  document.getElementById('stat-fastest').textContent = fastest + 's';
+
+  // Personality based on answered count
+  const score = answered.length;
+  const p = PERSONALITIES.find(p => score >= p.min && score <= p.max) || PERSONALITIES[0];
+  document.getElementById('res-emoji').textContent = p.emoji;
+  document.getElementById('res-type').textContent = p.type;
+  document.getElementById('res-desc').innerHTML = p.desc;
+
+  // Build answers log
+  const log = document.getElementById('answers-log');
+  log.innerHTML = '';
+  answers.forEach((a, i) => {
+    const row = document.createElement('div');
+    row.className = 'answer-row';
+    if (a.choice === null) {
+      row.innerHTML = `
+        <span class="icon">⏰</span>
+        <div>
+          <div class="picked">Süre Doldu</div>
+          <div class="context">${a.q.q}</div>
+        </div>
+        <span class="time-badge">kaçak</span>
+      `;
+    } else {
+      const picked = a.choice === 0 ? a.q.a : a.q.b;
+      row.innerHTML = `
+        <span class="icon">${a.choice === 0 ? '🔴' : '🔵'}</span>
+        <div>
+          <div class="picked">${picked}</div>
+          <div class="context">${a.q.q}</div>
+        </div>
+        <span class="time-badge">${a.time}s</span>
+      `;
+    }
+    log.appendChild(row);
+  });
+
+  show('screen-result');
+}
+</script>
+</body>
+</html>
